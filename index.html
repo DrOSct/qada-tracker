@@ -3,34 +3,89 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My Qada Salaah Tracker</title>
 <meta name="theme-color" content="#345c82">
+<title>My Qada Salaah Tracker</title>
+
 <style>
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#eef3f8;color:#26374a;margin:0;padding:15px}
+body{
+ font-family:Arial,sans-serif;
+ background:#eef3f8;
+ color:#26374a;
+ margin:0;
+ padding:15px;
+}
 main{max-width:520px;margin:auto}
 h1{text-align:center;color:#345c82;font-size:25px}
-.card{background:white;padding:20px;border-radius:15px;margin:15px 0;box-shadow:0 2px 8px #0001}
-.total{text-align:center;font-size:36px;font-weight:bold;color:#345c82}
-.waqt{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ddd;padding:15px 0}
-.waqt:last-child{border:0}
+.card{
+ background:white;
+ padding:20px;
+ border-radius:15px;
+ margin:15px 0;
+ box-shadow:0 2px 8px #0001;
+}
+.total{
+ text-align:center;
+ font-size:36px;
+ font-weight:bold;
+ color:#345c82;
+}
+.waqt{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ border-bottom:1px solid #ddd;
+ padding:15px 0;
+ gap:10px;
+}
 .name{font-size:19px;font-weight:bold}
 .small{font-size:13px;color:#667}
-button{border:0;border-radius:8px;background:#477eb1;color:white;padding:12px;font-size:17px;cursor:pointer}
+button{
+ border:0;
+ border-radius:8px;
+ background:#477eb1;
+ color:white;
+ padding:12px;
+ font-size:16px;
+ cursor:pointer;
+ margin:2px;
+}
 .minus{background:#a1aec0}
-.bar{background:#dce5ee;border-radius:10px;height:12px;overflow:hidden}
+.bar{
+ background:#dce5ee;
+ border-radius:10px;
+ height:12px;
+ overflow:hidden;
+}
 .fill{background:#6d9bc7;height:100%;width:0}
-input{padding:8px;width:75px;font-size:16px}
+input{
+ padding:8px;
+ font-size:16px;
+ border:1px solid #aaa;
+ border-radius:6px;
+ max-width:100%;
+}
+input[type=number]{width:100px}
+label{display:block;margin:12px 0}
+.setting{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ margin:12px 0;
+}
 li{margin:8px 0;font-size:13px}
 </style>
 </head>
+
 <body>
 <main>
+
 <h1>🌙 My Qada Salaah Tracker</h1>
 
 <div class="card">
-<h3>Total Qada Remaining</h3>
-<div class="total" id="total">9130</div>
+<h3 id="welcome">My Qada Remaining</h3>
+<div class="total" id="total">0</div>
 <div class="bar"><div class="fill" id="bar"></div></div>
 <p id="progress"></p>
 </div>
@@ -43,83 +98,148 @@ li{margin:8px 0;font-size:13px}
 <div class="card">
 <h3>Daily Target</h3>
 <label>Qada per day:
-<input type="number" id="target" min="1" max="100" value="5">
+<input type="number" id="target" min="1" max="100">
 </label>
 <p id="today"></p>
 <p id="estimate"></p>
 </div>
 
 <div class="card">
+<h3>⚙️ My Profile & Starting Balances</h3>
+
+<label>Name:
+<input type="text" id="person" placeholder="Your name">
+</label>
+
+<p class="small">
+Enter the total number of missed Fard Salaahs
+for each Waqt.
+</p>
+
+<div id="settings"></div>
+
+<button onclick="saveSettings()">Save My Balances</button>
+<p id="message" class="small"></p>
+</div>
+
+<div class="card">
 <h3>Recent Activity</h3>
 <ul id="history"></ul>
+
 <button onclick="backup()">Download Backup</button>
+
 <p>Restore Backup:</p>
 <input type="file" id="restore" accept=".json">
 </div>
-<p class="small">Progress is stored on this device in this browser. Download backups regularly.</p>
+
+<p class="small">
+Your records are stored on this device in this browser.
+Each family member can use the same website on their
+own phone with separate balances.
+Download backups regularly.
+</p>
+
 </main>
 
 <script>
 const names=["Fajr","Zuhr","Asr","Maghrib","Esha"];
-const START=1826;
-const KEY="omar-qada-v2";
+const KEY="family-qada-v1";
+
 let data;
 
-try {
+try{
  data=JSON.parse(localStorage.getItem(KEY));
-} catch(e) {}
+}catch(e){}
 
 if(!data || !Array.isArray(data.events)){
- data={events:[],target:5};
+ data={
+  name:"",
+  base:{
+   Fajr:0,
+   Zuhr:0,
+   Asr:0,
+   Maghrib:0,
+   Esha:0
+  },
+  events:[],
+  target:5
+ };
 }
 
 function save(){
- localStorage.setItem(KEY,JSON.stringify(data));
+ try{
+  localStorage.setItem(KEY,JSON.stringify(data));
+ }catch(e){
+  alert("Unable to save. Please check browser storage.");
+ }
 }
 
 function counts(){
  return names.map(n=>
-  data.events.filter(e=>e.name===n)
+  data.events
+  .filter(e=>e.name===n)
   .reduce((s,e)=>s+e.change,0)
  );
 }
 
 function record(name,change){
- const current=counts()[names.indexOf(name)];
- if(current+change<0 || current+change>START)return;
+ const i=names.indexOf(name);
+ const current=counts()[i];
+
+ if(current+change<0 ||
+    current+change>data.base[name])return;
+
  data.events.push({
   name:name,
   change:change,
   date:new Date().toISOString()
  });
+
  save();
  render();
 }
 
 function render(){
+
  const c=counts();
+
+ const starting=names.reduce(
+  (s,n)=>s+data.base[n],0
+ );
+
  const done=c.reduce((a,b)=>a+b,0);
- const remaining=START*5-done;
+ const remaining=starting-done;
+
+ document.getElementById("welcome").textContent=
+ data.name ? data.name+"'s Qada Remaining"
+ : "My Qada Remaining";
 
  document.getElementById("total").textContent=
  remaining.toLocaleString();
 
+ const percent=starting>0
+  ? done/starting*100 : 0;
+
  document.getElementById("bar").style.width=
- (done/9130*100)+"%";
+ percent+"%";
 
  document.getElementById("progress").textContent=
- done+" completed ("+(done/9130*100).toFixed(1)+"%)";
+ done+" completed ("+percent.toFixed(1)+"%)";
 
  const box=document.getElementById("waqts");
  box.innerHTML="";
 
  names.forEach((name,i)=>{
+
   const row=document.createElement("div");
   row.className="waqt";
 
   const info=document.createElement("div");
-  info.innerHTML="<div class='name'>"+name+
-  "</div><div class='small'>"+(START-c[i])+
+
+  info.innerHTML=
+  "<div class='name'>"+name+"</div>"+
+  "<div class='small'>"+
+  (data.base[name]-c[i])+
   " remaining | "+c[i]+" completed</div>";
 
   const controls=document.createElement("div");
@@ -127,10 +247,12 @@ function render(){
   const minus=document.createElement("button");
   minus.className="minus";
   minus.textContent="−";
+  minus.disabled=c[i]===0;
   minus.onclick=()=>record(name,-1);
 
   const plus=document.createElement("button");
   plus.textContent="+1";
+  plus.disabled=c[i]>=data.base[name];
   plus.onclick=()=>record(name,1);
 
   controls.append(minus,plus);
@@ -139,86 +261,193 @@ function render(){
  });
 
  const today=new Date().toDateString();
+
  const completedToday=data.events.filter(e=>
   new Date(e.date).toDateString()===today
  ).reduce((s,e)=>s+e.change,0);
 
  document.getElementById("today").textContent=
- "Completed today: "+completedToday+" / "+data.target;
+ "Completed today: "+completedToday+
+ " / "+data.target;
 
  document.getElementById("estimate").textContent=
- "Estimated days remaining: "+
- Math.ceil(remaining/data.target).toLocaleString();
+ remaining>0
+ ? "Estimated days remaining: "+
+ Math.ceil(remaining/data.target).toLocaleString()
+ : "No outstanding Qada recorded.";
 
  const history=document.getElementById("history");
  history.innerHTML="";
 
  data.events.slice(-20).reverse().forEach(e=>{
   const li=document.createElement("li");
-  li.textContent=new Date(e.date).toLocaleString()+
-  " | "+e.name+" "+(e.change>0?"+1":"−1");
+  li.textContent=
+  new Date(e.date).toLocaleString()+
+  " | "+e.name+
+  " "+(e.change>0?"+1":"−1");
   history.append(li);
+ });
+
+}
+
+function buildSettings(){
+
+ document.getElementById("person").value=data.name;
+
+ const box=document.getElementById("settings");
+ box.innerHTML="";
+
+ names.forEach(name=>{
+
+  const row=document.createElement("div");
+  row.className="setting";
+
+  const label=document.createElement("label");
+  label.textContent=name+" starting Qada";
+  label.htmlFor="base-"+name;
+
+  const input=document.createElement("input");
+  input.type="number";
+  input.id="base-"+name;
+  input.min=0;
+  input.max=1000000;
+  input.value=data.base[name];
+
+  row.append(label,input);
+  box.append(row);
  });
 }
 
+function saveSettings(){
+
+ const c=counts();
+ const newBase={};
+
+ for(let i=0;i<names.length;i++){
+
+  const name=names[i];
+  const input=document.getElementById("base-"+name);
+  const raw=input.value.trim();
+  const value=Number(raw);
+
+  if(raw==="" ||
+     !Number.isSafeInteger(value) ||
+     value<0 ||
+     value>1000000 ||
+     value<c[i]){
+   alert("Invalid balance for "+name+
+   ". It cannot be less than completed Qada.");
+   return;
+  }
+
+  newBase[name]=value;
+ }
+
+ data.name=document.getElementById("person").value.trim();
+ data.base=newBase;
+
+ save();
+ render();
+
+ document.getElementById("message").textContent=
+ "Your balances have been saved.";
+}
+
 document.getElementById("target").onchange=function(){
+
  const n=Number(this.value);
+
  if(!Number.isInteger(n)||n<1||n>100){
   alert("Enter a target between 1 and 100");
   this.value=data.target;
   return;
  }
+
  data.target=n;
  save();
  render();
 };
 
 function backup(){
- const blob=new Blob([JSON.stringify(data,null,2)],
- {type:"application/json"});
+
+ const blob=new Blob(
+  [JSON.stringify(data,null,2)],
+  {type:"application/json"}
+ );
+
  const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
+
  a.href=url;
  a.download="qada-backup.json";
  a.click();
- URL.revokeObjectURL(url);
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-document.getElementById("restore").onchange=async function(){
+document.getElementById("restore").onchange=
+async function(){
+
  const file=this.files[0];
  if(!file)return;
+
  try{
+
   const restored=JSON.parse(await file.text());
-  if(!Array.isArray(restored.events) ||
+
+  if(!restored ||
+     !Array.isArray(restored.events) ||
+     !restored.base ||
+     !names.every(n=>
+       Number.isSafeInteger(restored.base[n]) &&
+       restored.base[n]>=0 &&
+       restored.base[n]<=1000000) ||
      !restored.events.every(e=>
        names.includes(e.name) &&
        [1,-1].includes(e.change) &&
-       typeof e.date==="string")){
+       typeof e.date==="string" &&
+       !Number.isNaN(Date.parse(e.date)))){
    throw new Error("Invalid backup");
   }
-  const totals=names.map(n=>restored.events
-   .filter(e=>e.name===n)
-   .reduce((s,e)=>s+e.change,0));
-  if(totals.some(n=>n<0||n>START)){
+
+  const totals=names.map(n=>
+   restored.events.filter(e=>e.name===n)
+   .reduce((s,e)=>s+e.change,0)
+  );
+
+  if(totals.some((n,i)=>
+     n<0 || n>restored.base[names[i]])){
    throw new Error("Invalid totals");
   }
-  if(!confirm("Replace current records with this backup?"))return;
+
+  if(!confirm(
+   "Replace current records with this backup?"
+  ))return;
+
   data={
+   name:typeof restored.name==="string"
+    ? restored.name.slice(0,100) : "",
+   base:restored.base,
    events:restored.events,
    target:Number.isInteger(restored.target) &&
-     restored.target>=1 && restored.target<=100
-     ? restored.target : 5
+    restored.target>=1 && restored.target<=100
+    ? restored.target : 5
   };
+
   save();
+  buildSettings();
   document.getElementById("target").value=data.target;
   render();
+
  }catch(e){
   alert("Invalid backup file");
  }
 };
 
+buildSettings();
 document.getElementById("target").value=data.target;
 render();
+
 </script>
 </body>
 </html>
